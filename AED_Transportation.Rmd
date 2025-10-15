@@ -1,0 +1,170 @@
+---
+title: "QMM"
+author: "Sneha"
+date: "2025-10-15"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r pressure, echo=FALSE}
+
+```
+
+
+##Interpretation of the Transportation Model Solution
+
+The optimal results from the transportation model indicate that Heart Start should produce 90 AEDs at Plant A and 120 AEDs at Plant B.
+
+The recommended distribution of these units to the three warehouse locations is as follows:
+
+  From Plant A:
+  
+  Ship 30 AEDs to Warehouse 1
+  
+  Ship 60 AEDs to Warehouse 2
+  
+  No shipments to Warehouse 3
+  
+  From Plant B:
+  
+  Ship 50 AEDs to Warehouse 1
+  
+  Ship 70 AEDs to Warehouse 3
+  
+  No shipments to Warehouse 2
+
+This plan satisfies all warehouse demands, fully utilizes Plant B’s capacity, and leaves 10 units of unused capacity at Plant A. The total minimum combined production and shipping cost is $138,980.
+
+Because the total supply (220 units) exceeds the total actual demand (210 units), a dummy destination was added. This dummy warehouse balances the model, allowing the solver to assign excess supply while maintaining the equality between total supply and demand—a requirement for solving transportation problems.
+
+The model allocated the 10 surplus units from Plant A to the dummy destination (xAD4 = 10), as Plant A’s unit cost ($600) is lower than Plant B’s ($625). This ensures that the excess capacity comes from the least costly source, minimizing the overall idle cost. As a result, Plant A supplies 90 real units, while Plant B uses its full capacity to meet all customer needs.
+
+Plant A Utilization (90 of 100 units — 90% capacity)
+
+  Warehouse 2: 60 units — This is the lowest-cost route in the network ($614 per unit), combining Plant A’s lower production and shipping cost.
+  
+  Warehouse 1: 30 units — Contributes to meeting demand in coordination with Plant B.
+
+Unused capacity: 10 units — Left intentionally idle as this is the most economical choice compared to reallocating from costlier routes.
+
+Plant B Utilization (120 of 120 units — 100% capacity)
+
+  Warehouse 3: 70 units — Served exclusively by Plant B, as this is the most efficient route to fulfill that demand.
+  
+  Warehouse 1: 50 units — Complements Plant A’s shipments to fully meet demand.
+
+  Warehouse 2: 0 units — Plant B does not ship here since Plant A provides a cheaper option.
+
+
+
+```{r}
+# Load required library
+library(lpSolveAPI)
+
+# Read the LP model from file
+lp_model <- read.lp("C:/Users/sneha/OneDrive/Documents/QMM/Transportation.lp")
+
+# Export the model to a readable text format
+write.lp(lp_model, "model_display.lp", "lp")
+
+# Solve the linear programming model
+solve(lp_model)
+
+# Display results
+cat("OPTIMAL SOLUTION\n")
+cat("Solver Status:", solve(lp_model), "(0 = Optimal Solution Found)\n")
+cat("Total Minimum Cost: $", get.objective(lp_model), "\n\n")
+
+# Retrieve variable values
+variables <- get.variables(lp_model)
+variable_names <- c("xA1", "xA2", "xA3", "xB1", "xB2", "xB3")
+
+cat("OPTIMAL SHIPPING PLAN\n")
+for(i in 1:length(variables)) {
+  cat(variable_names[i], ":", variables[i], "AEDs\n")
+}
+
+cat("\nPLANT PRODUCTION SUMMARY\n")
+cat("Total Output from Plant A:", sum(variables[1:3]), "/ 100 AEDs\n")
+cat("Total Output from Plant B:", sum(variables[4:6]), "/ 120 AEDs\n")
+
+cat("\nWAREHOUSE DEMAND SATISFACTION\n")
+cat("Warehouse 1 received:", variables[1] + variables[4], "/ 80 AEDs\n")
+cat("Warehouse 2 received:", variables[2] + variables[5], "/ 60 AEDs\n")
+cat("Warehouse 3 received:", variables[3] + variables[6], "/ 70 AEDs\n")
+
+```
+
+
+```{r}
+# Load lpSolve for transportation model
+library(lpSolve)
+
+# Define the cost matrix (Production + Shipping)
+# Rows: Plants (A, B)
+# Columns: Warehouses (W1, W2, W3) + Dummy
+costs_with_dummy <- matrix(c(
+  622, 614, 630, 600,  # Plant A costs
+  641, 645, 649, 625   # Plant B costs
+), nrow = 2, byrow = TRUE)
+
+# Define supply and demand
+supply <- c(100, 120)                      # Plant A & B capacities
+demand_with_dummy <- c(80, 60, 70, 10)     # Warehouse demands + Dummy
+
+# Solve the balanced transportation problem
+solution <- lp.transport(
+  costs_with_dummy,
+  "min",
+  row.signs = rep("==", 2),
+  row.rhs = supply,
+  col.signs = rep("==", 4),
+  col.rhs = demand_with_dummy
+)
+
+# Display results
+if (solution$status == 0) {
+  cat("OPTIMAL TRANSPORTATION PLAN FOUND\n\n")
+  
+  solution_matrix <- solution$solution
+  
+  cat("--- Shipment Quantities (in AEDs) ---\n")
+  cat("Plant A → Warehouse 1:", solution_matrix[1,1], "\n")
+  cat("Plant A → Warehouse 2:", solution_matrix[1,2], "\n")
+  cat("Plant A → Warehouse 3:", solution_matrix[1,3], "\n")
+  cat("Plant A → Dummy (Unused):", solution_matrix[1,4], "\n\n")
+  
+  cat("Plant B → Warehouse 1:", solution_matrix[2,1], "\n")
+  cat("Plant B → Warehouse 2:", solution_matrix[2,2], "\n")
+  cat("Plant B → Warehouse 3:", solution_matrix[2,3], "\n")
+  cat("Plant B → Dummy (Unused):", solution_matrix[2,4], "\n\n")
+  
+  cat("Total Minimum Combined Cost: $", solution$objval, "\n")
+  
+} else {
+  cat("No optimal solution identified. Solver Status:", solution$status, "\n")
+}
+
+```
+
+
+
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
+```{r}
+```
+
+
